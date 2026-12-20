@@ -1,5 +1,9 @@
 import io
+from pathlib import Path
+import subprocess
+import sys
 import tarfile
+import tempfile
 import unittest
 
 from macos import unpack, check_macho
@@ -19,6 +23,19 @@ def archive(extra=None):
 
 
 class MacTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "requires the macOS SDK and codesign")
+    def test_native_signing_rehearsal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for arch, target in [("amd64", "x86_64"), ("arm64", "arm64")]:
+                path = Path(temp) / arch
+                subprocess.run(["xcrun", "clang", "-arch", target, "-x", "c", "-", "-o", path],
+                               input=b"int main(void) {return 0;}", check=True)
+                check_macho(path.read_bytes(), arch)
+                subprocess.run(["codesign", "--force", "--sign", "-", "--options", "runtime",
+                                "--timestamp=none", path], check=True)
+                subprocess.run(["codesign", "--verify", "--strict", path], check=True)
+                check_macho(path.read_bytes(), arch)
+
     def test_layout(self):
         self.assertEqual(unpack(archive())["sample"], b"data")
         link = tarfile.TarInfo("docs/link.md")
