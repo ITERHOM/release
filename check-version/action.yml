@@ -1,0 +1,40 @@
+name: Check offline CLI identity
+description: Validate ENG-05 on a disposable Ubuntu x64 build runner
+inputs:
+  binary:
+    description: Path to the executable
+    required: true
+  project:
+    description: Expected program name
+    required: true
+  channel:
+    description: development, snapshot, prerelease or release
+    required: true
+  version:
+    description: Expected bare version (optional for snapshots)
+    default: ""
+  client-only:
+    description: Always request client-only output on client-server applications
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.12'
+    - shell: bash
+      env:
+        BINARY: ${{ inputs.binary }}
+        PROJECT: ${{ inputs.project }}
+        CHANNEL: ${{ inputs.channel }}
+        EXPECTED: ${{ inputs.version }}
+        CLIENT_ONLY: ${{ inputs.client-only }}
+      run: |
+        set -euo pipefail
+        envdir=$(mktemp -d)
+        python -I -m venv "$envdir"
+        py="$envdir/bin/python"
+        "$py" -I -m pip install --require-hashes --only-binary=:all: -r "$GITHUB_ACTION_PATH/requirements.txt"
+        options=()
+        if [[ "$CLIENT_ONLY" == true ]]; then options+=(--client-only); fi
+        "$py" -I "$GITHUB_ACTION_PATH/contract.py" --version="$EXPECTED" "${options[@]}" -- "$BINARY" "$PROJECT" "$CHANNEL" "$GITHUB_SHA"
