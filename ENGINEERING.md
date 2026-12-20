@@ -33,3 +33,11 @@ Review [default branch](rules/branch.json) and [release tags](rules/tag.json) be
 Maintain the shared actions through PRs. Test pinned consumers before promotion. Roll back by reverting the consumer pin to the last approved SHA. Review OIDC trust separately for signing workflow revisions. For a failed signing run, stop publication, record the stage, source SHA, artifact ID, digest and expiry, then obtain separate approval for any recovery. Do not move tags or reuse a version for different bytes.
 
 ENG-01 through ENG-08 were requested by the maintainer on 2026-12-20. Tests in test_engineering.py and test_packages.py exercise the repository and package checks. These checks cannot certify a product or activate repository settings.
+
+## ENG-05 offline CLI contract v1
+
+Run ITERHOM/release/check-version@FULL_SHA on Ubuntu x64 in a disposable contents-read job without secrets, credentials, OIDC or publish rights. This action executes consumer code. Set binary to the native executable path, project to its name, channel to development, snapshot, prerelease or release, and version to the expected bare value (dev locally, optional for snapshots). Use client-only: 'true' for networked CLIs. The action compares GITHUB_SHA to the full source revision. Use a checkout of that exact commit. Install dependencies from the hashed CPython 3.12 Linux lock when running [tests](check-version/test_contract.py) locally.
+
+Emit the [v1 envelope](check-version/version-v1.schema.json) for offline JSON and equivalent YAML. Dates use RFC 3339. Use unknown for unavailable development dates and untagged gitTag. Tagged versions require clean source and v followed by the bare version. The full human report uses one label: value line per field. Use case-insensitive schema keys as labels. OS/Arch is also accepted for platform. Publisher and repository describe the project. Verify signatures separately.
+
+Check development, snapshot and tagged builds before granting signing access. Project tests still cover native package metadata, bare command defaults, offline isolation and server negotiation, errors and redaction. The check uses a temporary directory and minimal environment. It cannot prevent network access. Pin this validator independently of production signing workflows.

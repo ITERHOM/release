@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ENG-05 offline version report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "client"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "gitTag",
+        "gitCommit",
+        "versionDate",
+        "buildDate",
+        "channel",
+        "gitTreeState",
+        "platform",
+        "toolchain",
+        "distribution",
+        "publisher",
+        "repository"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "gitTag": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "gitCommit": {
+          "type": "string",
+          "pattern": "^(unknown|[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "versionDate": {
+          "type": "string",
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+            }
+          ]
+        },
+        "buildDate": {
+          "type": "string",
+          "anyOf": [
+            {
+              "const": "unknown"
+            },
+            {
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+            }
+          ]
+        },
+        "channel": {
+          "enum": [
+            "development",
+            "snapshot",
+            "prerelease",
+            "release"
+          ]
+        },
+        "gitTreeState": {
+          "enum": [
+            "clean",
+            "modified",
+            "unknown"
+          ]
+        },
+        "platform": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "toolchain": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "distribution": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[^\\s\\u0000-\\u001f][^\\u0000-\\u001f]*$"
+        }
+      }
+    }
+  }
+}
