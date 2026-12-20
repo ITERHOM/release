@@ -2,9 +2,10 @@
 # Run only in the isolated hosted macOS job after Azure OIDC login.
 set -euo pipefail
 umask 077
-[[ "$APPLE_VAULT" =~ ^[a-z][a-z0-9-]{2,23}$ ]]
-[[ "$APPLE_TEAM" =~ ^[A-Z0-9]{10}$ && "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
-[[ "$ISSUER" =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]]
+[[ "$APPLE_VAULT" =~ ^[a-z][a-z0-9-]{2,23}$ ]] || exit 2
+[[ "$APPLE_TEAM" =~ ^[A-Z0-9]{10}$ ]] || exit 2
+[[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]] || exit 2
+[[ "$ISSUER" =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]] || exit 2
 dir=$(mktemp -d "$RUNNER_TEMP/apple.XXXXXXXX")
 chain="$dir/signing.keychain-db"
 cleanup() {
