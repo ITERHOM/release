@@ -62,6 +62,10 @@ function Assert-SignedDescription([string] $Path, [string] $Title, [string] $Url
     $der.PopSequence($link)
     $der.PopSequence()
     if ([Convert]::ToHexString($der.Encode()) -cne [Convert]::ToHexString($attr[0].Values[0].RawData)) {
+        if ($env:DISPOSABLE_SIGNATURE_TEST -eq 'true') {
+            Write-Host ([Convert]::ToHexString($attr[0].Values[0].RawData))
+            Write-Host ([Convert]::ToHexString($der.Encode()))
+        }
         throw 'Signed description or URL mismatch'
     }
 }

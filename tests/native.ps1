@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires disposable hosted runner' }
 . ./native.ps1
+$env:DISPOSABLE_SIGNATURE_TEST = 'true'
 $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
 $exe = "$env:RUNNER_TEMP\test.exe"
 Copy-Item -LiteralPath "$env:WINDIR\System32\whoami.exe" -Destination $exe
