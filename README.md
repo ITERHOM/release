@@ -11,6 +11,12 @@ Reusable GitHub Actions workflow for stable CLI releases. The release PR merge i
 3. Limit Azure trust to the exact repository, main branch subject and pinned reusable workflow. Use a profile-scoped signer identity. The caller needs contents write, actions read, pull requests read and id-token write. Each job reduces these permissions. Only signing and preflight jobs request Azure tokens. Use separate identities for Windows signing and Apple vault access. Both trust the same workflow revision. Azure checks the workflow, not an individual job.
 4. Implement a local composite action at `.github/actions/build-release/action.yml`. It runs on Ubuntu at the release commit with read-only access. Produce `dist/<repo>_<version>_<os>_<arch>.<ext>` for amd64 and arm64 on linux and darwin (tar.gz) and windows (zip). Include SHA-256 checksums in `dist/checksums.txt`. Windows archives contain `<repo>.exe` and optional Markdown docs. The uncompressed candidate limit is 128 MiB.
 
+## Apple keychain regression
+
+Import success and a keychain-specific identity lookup do not prove codesign can use a private key. Keep the ephemeral keychain in the user search list during signing. Restore the prior list on exit. The hosted Mac test compares explicit-keychain signing with search-list signing using a disposable certificate. It requires the second signature to verify. See [GitHub runner guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).
+
+To adopt the fix, preserve the script commit when merging and review the pinned Apple checkout. Callers must separately approve the new workflow SHA and matching cloud federation. Keep existing production pins until that review. Only a live rehearsal can verify Developer ID, trusted timestamping and notarization.
+
 ## Verify and recover
 
 For a login check, dispatch the caller on main with `preflight: true` and empty tag and draft ID. The default preflight checks both Azure logins. Set check-apple to true to import the identities into a temporary keychain and query notarization history without submitting software. It cannot build, sign or publish. The production path requires a push and a verified merge.

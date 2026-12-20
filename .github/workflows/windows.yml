@@ -208,7 +208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: a4665bef0aa95a224cbd957633a8b080acaa32ab
+          ref: 489e372c6ddb8512d2ffae125b99a54a12392e49
           path: policy
           persist-credentials: false
       - name: Verify Windows stage before Apple login

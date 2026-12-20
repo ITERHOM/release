@@ -15,6 +15,12 @@ class VaultTests(unittest.TestCase):
         self.assertLess(script.index('security list-keychains -d user -s "$chain"'),
                         script.index("python3 policy/apple.py"))
 
+    def test_apple_job_uses_fixed_loader(self):
+        workflow = Path(".github/workflows/windows.yml").read_text()
+        apple = workflow.split("\n  apple:\n")[1].split("\n  publish:\n")[0]
+        self.assertIn("ref: 489e372c6ddb8512d2ffae125b99a54a12392e49", apple)
+        self.assertIn("bash policy/apple.sh", apple)
+
     def test_sources(self):
         script = Path("apple.sh").read_text()
         self.assertIn("developer-id-$role", script)
