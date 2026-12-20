@@ -1,0 +1,52 @@
+name: Native quality checks
+description: Run native checks after the caller installs a pinned SDK and dependencies
+inputs:
+  stack:
+    description: go, rust, dotnet or node
+    required: true
+  directory:
+    description: Project directory within this checkout
+    default: "."
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        STACK: ${{ inputs.stack }}
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        set -euo pipefail
+        cd -- "$DIRECTORY"
+        case "$STACK" in
+          go)
+            go build ./...
+            go vet ./...
+            go test -cover ./...
+            if [[ "$RUNNER_OS" == Linux ]]; then
+              files=$(gofmt -l .)
+              if [[ -n "$files" ]]; then printf '%s\n' "$files"; exit 1; fi
+              go test -race ./...
+              go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+            fi
+            ;;
+          rust)
+            cargo fmt --all -- --check
+            cargo clippy --workspace --all-targets --locked -- -D warnings
+            cargo test --workspace --locked
+            cargo build --workspace --locked --release
+            ;;
+          dotnet)
+            dotnet restore --locked-mode
+            dotnet format --verify-no-changes --no-restore
+            dotnet build --no-restore -c Release -warnaserror
+            dotnet test --no-build -c Release
+            ;;
+          node)
+            npm ci
+            npm run format:check
+            npm run lint
+            npm test
+            npm run build
+            ;;
+          *) echo "Unsupported stack"; exit 1 ;;
+        esac

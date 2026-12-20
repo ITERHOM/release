@@ -1,5 +1,7 @@
 # ITERHOM release
 
+See [engineering checks and rulesets](ENGINEERING.md) for read-only CI, native stack checks and portable package verification.
+
 Reusable GitHub Actions workflow for stable CLI releases. The release PR merge is the approval. Windows signing uses GitHub OIDC and Azure Artifact Signing. The Apple job signs both CLI binaries, notarizes and staples their installers, and puts the same signed binaries in the portable archives. Linux archives pass through unchanged.
 
 ## Onboard a repository

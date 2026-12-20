@@ -1,0 +1,9 @@
+name: ITERHOM engineering checks
+description: Check project files, action pins and Conventional Commits without credentials
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CHECK_ROOT: ${{ github.action_path }}
+      run: python3 -I "$CHECK_ROOT/engineering.py"
