@@ -2,6 +2,9 @@ name: Stable CLI release
 on:
   workflow_call:
     inputs:
+      preflight:
+        type: boolean
+        default: false
       tag:
         required: true
         type: string
@@ -29,7 +32,23 @@ env:
   DRAFT_ID: ${{ inputs.draft-id }}
   RELEASE_PROJECT: ${{ github.event.repository.name }}
 jobs:
+  preflight:
+    if: inputs.preflight && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ inputs.client }}
+          tenant-id: ${{ inputs.tenant }}
+          subscription-id: ${{ inputs.subscription }}
+      - name: Confirm token exchange without signing
+        run: az account show --output none
+
   authorize:
+    if: ${{ !inputs.preflight }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
