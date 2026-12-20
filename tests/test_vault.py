@@ -1,0 +1,46 @@
+"""Exercise the Apple credential loader on hosted macOS with disposable inputs."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+class VaultTests(unittest.TestCase):
+    def test_sources(self):
+        script = Path("apple.sh").read_text()
+        self.assertIn("developer-id-$role", script)
+        for key in ["role-password", "role-p12", "secret team-id", "secret notary-key-id",
+                    "secret notary-issuer-id"]:
+            self.assertNotIn(key, script)
+
+    @unittest.skipUnless(shutil.which("bash") and os.name == "posix", "needs bash")
+    def test_preflight(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def stub(name, body):
+                file = Path(tmp) / name
+                file.write_text("#!/bin/bash\nset -eu\n" + body)
+                file.chmod(0o700)
+
+            stub("az", """echo "$*" >> "$RUNNER_TEMP/lookups"
+printf 'ZHVtbXk='""")
+            stub("base64", "cat")
+            stub("security", """case "$1" in
+  import) [[ "$*" == *"-P  -T"* ]] ;;
+  find-identity) printf 'Developer ID Application: ITERHOM LTD (AB12345678)\\nDeveloper ID Installer: ITERHOM LTD (AB12345678)\\n' ;;
+esac""")
+            stub("xcrun", '[[ "$*" == "notarytool history "* ]]')
+            env = dict(os.environ, PATH=tmp + ":" + os.environ["PATH"], RUNNER_TEMP=tmp,
+                       APPLE_VAULT="demo-vault", APPLE_TEAM="AB12345678", KEY_ID="ABCDEFGHIJ",
+                       ISSUER="12345678-1234-1234-1234-123456789abc")
+            subprocess.run(["bash", "apple.sh", "preflight"], env=env, check=True)
+            calls = (Path(tmp) / "lookups").read_text().splitlines()
+            self.assertEqual([c.split("--name ")[1].split()[0] for c in calls],
+                             ["apple-developer-id-application", "apple-developer-id-installer",
+                              "apple-notary-p8"])
+            self.assertFalse(list(Path(tmp).glob("apple.*")))
+            env["KEY_ID"] = ""
+            result = subprocess.run(["bash", "apple.sh", "preflight"], env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((Path(tmp) / "lookups").read_text().splitlines(), calls)
