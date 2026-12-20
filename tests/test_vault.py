@@ -8,18 +8,14 @@ import unittest
 
 
 class VaultTests(unittest.TestCase):
-    def test_keychain_search(self):
-        script = Path("apple.sh").read_text()
-        self.assertIn('security list-keychains -d user -s "$chain"', script)
-        self.assertIn('security list-keychains -d user -s "${original[@]}"', script)
-        self.assertLess(script.index('security list-keychains -d user -s "$chain"'),
-                        script.index("python3 policy/apple.py"))
-
-    def test_apple_job_uses_fixed_loader(self):
+    def test_pinned_scripts(self):
+        import re
         workflow = Path(".github/workflows/windows.yml").read_text()
         apple = workflow.split("\n  apple:\n")[1].split("\n  publish:\n")[0]
-        self.assertIn("ref: 489e372c6ddb8512d2ffae125b99a54a12392e49", apple)
-        self.assertIn("bash policy/apple.sh", apple)
+        pin = re.search(r"ref: ([0-9a-f]{40})\n", apple)[1]
+        for name in ["apple.sh", "keychain.sh", "apple.py", "candidate.py", "macos.py", "release.py"]:
+            pinned = subprocess.check_output(["git", "show", f"{pin}:{name}"])
+            self.assertEqual(pinned, Path(name).read_bytes().replace(b"\r\n", b"\n"), name)
 
     def test_sources(self):
         script = Path("apple.sh").read_text()
@@ -62,6 +58,11 @@ esac""")
             active, restored = (Path(tmp) / "search").read_text().splitlines()
             self.assertTrue(active.endswith("/signing.keychain-db"))
             self.assertEqual(restored, "/tmp/Login Keychain")
+            stub("xcrun", "exit 8")
+            self.assertEqual(subprocess.run(["bash", "apple.sh", "preflight"], env=env).returncode, 8)
+            self.assertEqual((Path(tmp) / "search").read_text().splitlines()[-1], restored)
+            self.assertFalse(list(Path(tmp).glob("apple.*")))
+            calls = (Path(tmp) / "lookups").read_text().splitlines()
             env["KEY_ID"] = ""
             result = subprocess.run(["bash", "apple.sh", "preflight"], env=env)
             self.assertNotEqual(result.returncode, 0)

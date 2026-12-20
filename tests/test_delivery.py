@@ -16,8 +16,8 @@ class DeliveryTests(unittest.TestCase):
     def test_require_both_tickets(self):
         tag = "v1.2.3"
         files = {name: b"original" for name in archives(tag)}
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, TAG=tag, APPLE_TEAM="team",
-                                                             KEY_ID="key", ISSUER="issuer"):
+        env = dict(TAG=tag, APPLE_TEAM="team", KEY_ID="key", ISSUER="issuer")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(apple.os, "environ", env):
             cwd = Path.cwd()
             try:
                 os.chdir(tmp)
@@ -29,7 +29,7 @@ class DeliveryTests(unittest.TestCase):
                     Path(name).write_bytes(b"package")
                 ok = json.dumps({"id": "test", "status": "Accepted"})
                 with patch.object(apple, "build_pkg", return_value=b"signed"), patch.object(apple, "run"), \
-                        patch("subprocess.check_output", side_effect=[ok, "{}", ok, ok]):
+                        patch("subprocess.check_output", side_effect=[ok, "{}", ok, ok, ok, ok]):
                     with self.assertRaises(ValueError):
                         apple.main("test", "test")
                     self.assertFalse(Path("out").exists())
