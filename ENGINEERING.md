@@ -1,0 +1,35 @@
+# Engineering checks v1
+
+Use these actions with contents read, no secrets and a clean hosted runner. Pin all references to the same reviewed full SHA. Do not run on pull_request_target. Use a separate job for publishing or signing. Keep private project data out of this repository.
+
+## Adoption
+
+Copy [the workflow example](examples/engineering.yml) and substitute the reviewed commit. Set the required job name to Engineering. Preserve the dependency on all native checks and fail if any were skipped. Enable edited events so title changes get checked. Fetch full history, including the PR head. The repository action checks README.md and AGENTS.md, conventional PR titles and non-merge commit subjects in the PR. It checks ordinary single-line uses declarations under .github/workflows and .github/actions. It is a lint check, not a parser for arbitrary YAML or a substitute for GitHub permission rules. Keep actions in block form. Add repository-specific tests for product behavior.
+
+## Native checks
+
+Install a pinned toolchain in the calling repository before invoking ITERHOM/release/check-stack@FULL_SHA. Set stack and optionally directory for each component. See [commands](check-stack/action.yml).
+
+| Stack | Setup | Distribution identity |
+|---|---|---|
+| go | go.mod, Linux with CGO for race checks | Link version fields and read VCS data in local builds |
+| rust | rust-toolchain.toml, rustfmt, clippy, Cargo.lock | Cargo version plus source revision and build metadata |
+| dotnet | global.json, package lock files, solution and test projects | PackageVersion and InformationalVersion with SourceRevisionId |
+| node | Pinned Node and npm, package-lock.json and required scripts | Package version and bundle metadata |
+| Other | Add equivalent native checks as required jobs | Use platform-native identity and checks |
+
+Unknown stack values fail. Libraries may use native checks without the CLI packaging action. For nonstandard projects use the same Engineering job with their own native jobs. Validate actual test discovery. A command exit status alone cannot establish coverage.
+
+## Portable CLI profile
+
+Use ITERHOM/release/verify-cli@FULL_SHA in an Ubuntu x64 build job after packaging, with project and tag inputs. This executes the packaged Linux AMD64 CLI. Never invoke it in signing, publishing or privileged jobs. It validates six archive digests, allowed entries, README, Unix executable permissions, target headers, native version and full commit. Other architectures still need native smoke tests where supported. This profile expects the archive layout in [the README](README.md). Use native validators for other formats.
+
+## Repository controls
+
+Review [default branch](rules/branch.json) and [release tags](rules/tag.json) before importing in GitHub Settings → Rules → Rulesets. Both templates start disabled. The branch template requires PRs and the Engineering check. It permits single-maintainer operation with zero mandatory approvals. Set one or more when independent reviewers are available. Verify the check name and source app after the first successful PR. Add other required checks if they are outside Engineering. The tag template permits creation and blocks updates, force pushes and deletion for v* tags. Restrict creation separately to approved publishers after testing bot access. Check plan support, test with a disposable branch and tag, and obtain owner authorization before activation. Review release immutability separately. Never add credentials, bypass identities or customer names to these templates.
+
+## Operations
+
+Maintain the shared actions through PRs. Test pinned consumers before promotion. Roll back by reverting the consumer pin to the last approved SHA. Review OIDC trust separately for signing workflow revisions. For a failed signing run, stop publication, record the stage, source SHA, artifact ID, digest and expiry, then obtain separate approval for any recovery. Do not move tags or reuse a version for different bytes.
+
+ENG-01 through ENG-08 were requested by the maintainer on 2026-12-20. Tests in test_engineering.py and test_packages.py exercise the repository and package checks. These checks cannot certify a product or activate repository settings.

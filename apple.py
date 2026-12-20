@@ -10,8 +10,17 @@ from macos import accepted, check_identity, check_macho, packages, repack, unpac
 
 
 def run(*args):
-    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT).stdout
+    try:
+        return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT).stdout
+    except subprocess.CalledProcessError as error:
+        # Only report known diagnostics. Never print argv or raw subprocess output.
+        hints = ("errSecInternalComponent", "unable to build chain", "User interaction is not allowed",
+                 "no identity found", "timestamp service", "CSSMERR_TP_NOT_TRUSTED",
+                 "resource fork", "not signed at all", "rejected")
+        reason = next((hint for hint in hints if hint.lower() in (error.stdout or "").lower()),
+                      "unclassified signing or validation error")
+        raise RuntimeError(f"{args[0]} exited {error.returncode} ({reason})") from None
 
 
 def build_pkg(name, raw, chain, team, version):

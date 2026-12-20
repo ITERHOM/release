@@ -1,0 +1,18 @@
+name: Verify portable CLI
+description: Inspect six CLI archives and run a native Linux smoke test in an unprivileged build
+inputs:
+  tag:
+    required: true
+    description: Expected stable tag
+  project:
+    required: true
+    description: Binary name
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CHECK_ROOT: ${{ github.action_path }}
+        RELEASE_PROJECT: ${{ inputs.project }}
+        TAG: ${{ inputs.tag }}
+      run: python3 -B "$CHECK_ROOT/../verify_cli.py"
