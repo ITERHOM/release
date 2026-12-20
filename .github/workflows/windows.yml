@@ -1,0 +1,175 @@
+name: Stable CLI release
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      draft-id:
+        required: true
+        type: string
+      client:
+        required: true
+        type: string
+      tenant:
+        required: true
+        type: string
+      subscription:
+        required: true
+        type: string
+      account:
+        required: true
+        type: string
+      profile:
+        required: true
+        type: string
+permissions: {}
+env:
+  TAG: ${{ inputs.tag }}
+  DRAFT_ID: ${{ inputs.draft-id }}
+  RELEASE_PROJECT: ${{ github.event.repository.name }}
+jobs:
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Require first push run on main
+        run: |
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/heads/main"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ITERHOM/release
+          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          path: policy
+          persist-credentials: false
+      - run: python policy/release.py gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      archive: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$GITHUB_SHA"
+      - uses: ./.github/actions/build-release
+      - run: printf '%s\n' "$DRAFT_ID" > dist/draft-id.txt
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-${{ github.run_id }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+            dist/draft-id.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      ARTIFACT_ID: ${{ needs.build.outputs.archive }}
+      ARTIFACT_DIGEST: ${{ needs.build.outputs.digest }}
+    outputs:
+      archive: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - name: Reject reruns
+        run: if ($env:GITHUB_RUN_ATTEMPT -ne '1') { throw 'New release required' }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ITERHOM/release
+          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          path: policy
+          persist-credentials: false
+      - id: prepare
+        run: python policy/release.py prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check unsigned PE inputs
+        env:
+          AMD_HASH: ${{ steps.prepare.outputs.amd64 }}
+          ARM_HASH: ${{ steps.prepare.outputs.arm64 }}
+        run: |
+          . ./policy/policy.ps1
+          Assert-InputFile "$PWD/payload/amd64.exe" amd64 $env:AMD_HASH
+          Assert-InputFile "$PWD/payload/arm64.exe" arm64 $env:ARM_HASH
+          foreach ($file in Get-ChildItem payload) {
+            if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'NotSigned') { throw 'Expected unsigned file' }
+          }
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ inputs.client }}
+          tenant-id: ${{ inputs.tenant }}
+          subscription-id: ${{ inputs.subscription }}
+      - uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
+        with:
+          endpoint: https://swn.codesigning.azure.net
+          signing-account-name: ${{ inputs.account }}
+          certificate-profile-name: ${{ inputs.profile }}
+          files-folder: ${{ github.workspace }}\payload
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-azure-cli-credential: false
+      - name: Check signatures and timestamps before packaging
+        run: |
+          . ./policy/policy.ps1
+          Assert-SignedFile "$PWD/payload/amd64.exe"
+          Assert-SignedFile "$PWD/payload/arm64.exe"
+          python policy/release.py package
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-${{ github.run_id }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - run: test "$GITHUB_RUN_ATTEMPT" = 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ITERHOM/release
+          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          path: policy
+          persist-credentials: false
+      - run: python policy/release.py publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.sign.outputs.archive }}
+          ARTIFACT_DIGEST: ${{ needs.sign.outputs.digest }}
