@@ -11,6 +11,8 @@ Reusable GitHub Actions workflow for stable CLI releases. The release PR merge i
 
 ## Verify and recover
 
+For a login check, dispatch the caller on main with `preflight: true` and empty tag and draft ID. This job runs only Azure login and an account check. It cannot build, sign or publish. The production path requires a push and a verified merge.
+
 Run `python -m unittest discover -s tests -v`. GateTests checks the PR, merger and remote asset digests. CandidateTests checks input integrity and packaging. Verify both Authenticode signatures and timestamps after the first live release. The publisher compares GitHub asset digests before removing draft status. An upload failure can leave a partial draft. Inspect it and the workflow logs before recovery. Never overwrite existing assets. Reruns cannot sign.
 
 Review the entire source change since the last release, including workflows and dependencies, before merging the release PR. The approval covers the build instructions at that commit. Protect main and tags where available. Restrict repository write access because GitHub writers can publish outside this workflow.
