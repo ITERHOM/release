@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from candidate import PROJECT, archives, contents, digest, manifest, package, read_candidate
+from macos import packages
 
 # SHA-256 of repository ID, merger ID and bot ID separated by colons.
 POLICY = {"3f83ff67ade3773a2fb2de512b3076d5969f84cdb79939b30e9dd42f188db2cc"}
@@ -77,7 +78,7 @@ def main(mode):
             return
         files = contents(artifact())
         checksums = files.pop("checksums.txt")
-        if set(files) != set(names) or manifest(files) != checksums:
+        if set(files) != set(names + packages(tag)) or manifest(files) != checksums:
             raise ValueError("Invalid signed set")
         files["checksums.txt"] = checksums
         check_draft(path, tag, sha, {})

@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 
-from macos import unpack, check_macho, check_identity, accepted
+from macos import unpack, check_macho, check_identity, accepted, repack, packages
 
 
 def archive(extra=None):
@@ -23,6 +23,17 @@ def archive(extra=None):
 
 
 class MacTests(unittest.TestCase):
+    def test_distribution(self):
+        original = unpack(archive())
+        raw = repack(original, b"signed")
+        self.assertEqual(unpack(raw), original | {"sample": b"signed"})
+        with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+            self.assertEqual(tar.getmember("sample").mode, 0o755)
+        self.assertEqual(set(packages("v1.2.3")), {"sample_1.2.3_darwin_amd64.pkg",
+                                                  "sample_1.2.3_darwin_arm64.pkg"})
+        with self.assertRaises(ValueError):
+            repack(original, original["sample"])
+
     def test_production_identity(self):
         team = "AB12345678"
         details = ("Authority=Developer ID Application: ITERHOM LTD (AB12345678)\n"
@@ -44,7 +55,9 @@ class MacTests(unittest.TestCase):
     def test_native_signing_rehearsal(self):
         with tempfile.TemporaryDirectory() as temp:
             for arch, target in [("amd64", "x86_64"), ("arm64", "arm64")]:
-                path = Path(temp) / arch
+                root = Path(temp) / arch
+                root.mkdir()
+                path = root / "sample"
                 subprocess.run(["xcrun", "clang", "-arch", target, "-x", "c", "-", "-o", path],
                                input=b"int main(void) {return 0;}", check=True)
                 check_macho(path.read_bytes(), arch)
@@ -52,6 +65,14 @@ class MacTests(unittest.TestCase):
                                 "--timestamp=none", path], check=True)
                 subprocess.run(["codesign", "--verify", "--strict", path], check=True)
                 check_macho(path.read_bytes(), arch)
+                pkg = Path(temp) / (arch + ".pkg")
+                subprocess.run(["pkgbuild", "--root", root, "--install-location", "/usr/local/bin",
+                                "--ownership", "recommended", "--identifier", "com.iterhom.sample",
+                                "--version", "0.0.1", pkg], check=True)
+                expanded = Path(temp) / (arch + "-expanded")
+                subprocess.run(["pkgutil", "--expand-full", pkg, expanded], check=True)
+                self.assertEqual((expanded / "Payload/sample").read_bytes(), path.read_bytes())
+                self.assertIn('/usr/local/bin', (expanded / "PackageInfo").read_text())
 
     def test_layout(self):
         self.assertEqual(unpack(archive())["sample"], b"data")

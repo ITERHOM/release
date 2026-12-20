@@ -4,7 +4,25 @@ import re
 import struct
 import tarfile
 
-from candidate import LIMIT, PROJECT
+from candidate import LIMIT, PROJECT, archives
+
+
+def packages(tag):
+    return [name.removesuffix(".tar.gz") + ".pkg" for name in archives(tag)
+            if "_darwin_" in name.removeprefix(PROJECT)]
+
+
+def repack(files, signed):
+    if not signed or signed == files[PROJECT]:
+        raise ValueError("Missing signed executable")
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w:gz") as tar:
+        for name, data in (files | {PROJECT: signed}).items():
+            entry = tarfile.TarInfo(name)
+            entry.mode = 0o755 if name == PROJECT else 0o644
+            entry.size = len(data)
+            tar.addfile(entry, io.BytesIO(data))
+    return output.getvalue()
 
 
 def check_identity(details, team):

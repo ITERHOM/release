@@ -14,3 +14,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -v
+      - run: bash -n apple.sh
+      - if: runner.os == 'macOS'
+        run: |
+          az version
+          xcrun notarytool --version

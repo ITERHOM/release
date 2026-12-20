@@ -1,0 +1,70 @@
+"""Sign both architectures, notarize the two packages, then rebuild the release."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from candidate import PROJECT, archives, contents, manifest
+from macos import accepted, check_identity, check_macho, packages, repack, unpack
+
+
+def run(*args):
+    return subprocess.run(args, check=True, text=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT).stdout
+
+
+def build_pkg(name, raw, chain, team, version):
+    arch = name.removesuffix(".pkg").rsplit("_", 1)[1]
+    files = unpack(raw)
+    check_macho(files[PROJECT], arch)
+    root = Path(arch)
+    root.mkdir(mode=0o755)
+    root.chmod(0o755)
+    exe = root / PROJECT
+    exe.write_bytes(files[PROJECT])
+    exe.chmod(0o755)
+    identity = f"ITERHOM LTD ({team})"
+    run("codesign", "--force", "--options", "runtime", "--timestamp", "--keychain", chain,
+        "--identifier", f"com.iterhom.{PROJECT}", "--sign", "Developer ID Application: " + identity, exe)
+    run("codesign", "--verify", "--strict", exe)
+    check_identity(run("codesign", "-dv", "--verbose=4", exe), team)
+    signed = exe.read_bytes()
+    check_macho(signed, arch)
+    installer = "Developer ID Installer: " + identity
+    run("pkgbuild", "--root", root, "--install-location", "/usr/local/bin", "--ownership", "recommended",
+        "--identifier", f"com.iterhom.{PROJECT}", "--version", version, "--keychain", chain,
+        "--sign", installer, "--timestamp", name)
+    if installer not in run("pkgutil", "--check-signature", name):
+        raise ValueError("Unexpected installer identity")
+    return repack(files, signed)
+
+
+def main(chain, key):
+    tag = os.environ["TAG"]
+    files = contents(Path("windows.zip").read_bytes())
+    sums = files.pop("checksums.txt")
+    if set(files) != set(archives(tag)) or sums != manifest(files):
+        raise ValueError("Invalid Windows stage")
+    for name in packages(tag):
+        archive = name.removesuffix(".pkg") + ".tar.gz"
+        files[archive] = build_pkg(name, files[archive], chain, os.environ["APPLE_TEAM"], tag[1:])
+    for name in packages(tag):
+        result = subprocess.check_output([
+            "xcrun", "notarytool", "submit", name, "--key", key, "--key-id", os.environ["KEY_ID"],
+            "--issuer", os.environ["ISSUER"], "--wait", "--timeout", "30m", "--output-format", "json"])
+        print(name, accepted(json.loads(result)), flush=True)
+        run("xcrun", "stapler", "staple", name)
+        run("xcrun", "stapler", "validate", name)
+        run("pkgutil", "--check-signature", name)
+        run("spctl", "--assess", "--type", "install", name)
+        files[name] = Path(name).read_bytes()
+    files["checksums.txt"] = manifest(files)
+    out = Path("out")
+    out.mkdir()
+    for name, data in files.items():
+        (out / name).write_bytes(data)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
