@@ -23,6 +23,7 @@ jobs:
         run: |
           az version
           xcrun notarytool --version
+          bash tests/keychain.sh
   engineering:
     name: Engineering
     needs: tests

@@ -8,6 +8,13 @@ import unittest
 
 
 class VaultTests(unittest.TestCase):
+    def test_keychain_search(self):
+        script = Path("apple.sh").read_text()
+        self.assertIn('security list-keychains -d user -s "$chain"', script)
+        self.assertIn('security list-keychains -d user -s "${original[@]}"', script)
+        self.assertLess(script.index('security list-keychains -d user -s "$chain"'),
+                        script.index("python3 policy/apple.py"))
+
     def test_sources(self):
         script = Path("apple.sh").read_text()
         self.assertIn("developer-id-$role", script)
@@ -27,6 +34,12 @@ class VaultTests(unittest.TestCase):
 printf 'ZHVtbXk='""")
             stub("base64", "cat")
             stub("security", """case "$1" in
+  list-keychains)
+    if [[ $# == 3 ]]; then
+      echo '    "/tmp/Login Keychain"'
+    else
+      printf '%s\\n' "$5" >> "$RUNNER_TEMP/search"
+    fi ;;
   import) [[ "$*" == *"-P  -T"* ]] ;;
   find-identity) printf 'Developer ID Application: ITERHOM LTD (AB12345678)\\nDeveloper ID Installer: ITERHOM LTD (AB12345678)\\n' ;;
 esac""")
@@ -40,6 +53,9 @@ esac""")
                              ["apple-developer-id-application", "apple-developer-id-installer",
                               "apple-notary-p8"])
             self.assertFalse(list(Path(tmp).glob("apple.*")))
+            active, restored = (Path(tmp) / "search").read_text().splitlines()
+            self.assertTrue(active.endswith("/signing.keychain-db"))
+            self.assertEqual(restored, "/tmp/Login Keychain")
             env["KEY_ID"] = ""
             result = subprocess.run(["bash", "apple.sh", "preflight"], env=env)
             self.assertNotEqual(result.returncode, 0)
