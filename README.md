@@ -17,7 +17,9 @@ Run `python -m unittest discover -s tests -v`. GateTests checks the PR, merger a
 
 ## Apple distribution
 
-Use a dedicated vault with the Secrets User role for the Apple identity. Store Base64 exports in `apple-application-p12`, `apple-installer-p12` and `apple-notary-p8`. Store export passwords in `apple-application-password` and `apple-installer-password`. Add `apple-team-id`, `apple-notary-key-id` and `apple-notary-issuer-id`. Use a team API key. Do not pass credentials as workflow inputs.
+Import exportable PKCS#12 identities into Key Vault **Certificates** as `apple-developer-id-application` and `apple-developer-id-installer`. Use the export passwords only during import. Configure the vault certificate contact and an EmailContacts action for each certificate before expiration. Store only the Base64 team API private key manually under **Secrets** as `apple-notary-p8`.
+
+Set Actions variables `APPLE_TEAM_ID`, `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID` on the calling repository. Vault Secrets User reads the certificate-backed PFX files with their private keys and the notary key. Use a dedicated vault. [Microsoft documents the blank export password](https://learn.microsoft.com/en-us/azure/key-vault/certificates/how-to-export-certificate). The hosted runner imports both into a temporary keychain and deletes it on exit.
 
 Each installer writes the tool to `/usr/local/bin`. The job submits the signed packages to Apple, requires Accepted for each submission, staples and validates the tickets, then computes checksums. A missing ticket blocks publication. The nine assets include six portable archives, two installers and one checksum file. The portable tools can require online ticket lookup. See [Apple notarization](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow).
 

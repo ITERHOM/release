@@ -3,6 +3,8 @@
 set -euo pipefail
 umask 077
 [[ "$APPLE_VAULT" =~ ^[a-z][a-z0-9-]{2,23}$ ]]
+[[ "$APPLE_TEAM" =~ ^[A-Z0-9]{10}$ && "$KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
+[[ "$ISSUER" =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]]
 dir=$(mktemp -d "$RUNNER_TEMP/apple.XXXXXXXX")
 chain="$dir/signing.keychain-db"
 cleanup() {
@@ -19,18 +21,13 @@ security create-keychain -p "$password" "$chain"
 security set-keychain-settings -lut 5400 "$chain"
 security unlock-keychain -p "$password" "$chain"
 for role in application installer; do
-  secret "$role-p12" | base64 -D > "$dir/$role.p12"
-  pass=$(secret "$role-password")
-  security import "$dir/$role.p12" -k "$chain" -P "$pass" -T /usr/bin/codesign -T /usr/bin/pkgbuild -T /usr/bin/productsign
-  unset pass
+  # Key Vault exports an imported PKCS#12 through its backing secret with a blank password.
+  secret "developer-id-$role" | base64 -D > "$dir/$role.p12"
+  security import "$dir/$role.p12" -k "$chain" -P "" -T /usr/bin/codesign -T /usr/bin/pkgbuild -T /usr/bin/productsign
 done
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$chain" >/dev/null
 unset password
 secret notary-p8 | base64 -D > "$dir/notary.p8"
-APPLE_TEAM=$(secret team-id)
-KEY_ID=$(secret notary-key-id)
-ISSUER=$(secret notary-issuer-id)
-[[ "$APPLE_TEAM" =~ ^[A-Z0-9]{10}$ && "$KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ISSUER" =~ ^[a-fA-F0-9-]{36}$ ]]
 for kind in Application Installer; do
   security find-identity -v "$chain" | grep -Fq "Developer ID $kind: ITERHOM LTD ($APPLE_TEAM)"
 done
