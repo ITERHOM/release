@@ -8,6 +8,15 @@ on:
       apple-client:
         type: string
         required: true
+      apple-team-id:
+        type: string
+        required: true
+      apple-key-id:
+        type: string
+        required: true
+      apple-issuer-id:
+        type: string
+        required: true
       apple-vault:
         type: string
         required: true
@@ -73,7 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
+          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
           path: policy
           persist-credentials: false
       - run: python policy/release.py gate
@@ -132,7 +141,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
+          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
           path: policy
           persist-credentials: false
       - id: prepare
@@ -199,7 +208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
+          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
           path: policy
           persist-credentials: false
       - name: Verify Windows stage before Apple login
@@ -221,6 +230,9 @@ jobs:
       - name: Verify credentials or sign the approved release
         if: ${{ !inputs.preflight || inputs.check-apple }}
         env:
+          APPLE_TEAM: ${{ inputs.apple-team-id }}
+          KEY_ID: ${{ inputs.apple-key-id }}
+          ISSUER: ${{ inputs.apple-issuer-id }}
           APPLE_VAULT: ${{ inputs.apple-vault }}
           MODE: ${{ inputs.preflight && 'preflight' || 'sign' }}
         run: bash policy/apple.sh "$MODE"
@@ -247,7 +259,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
+          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
           path: policy
           persist-credentials: false
       - run: python policy/release.py publish
