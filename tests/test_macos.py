@@ -6,7 +6,7 @@ import tarfile
 import tempfile
 import unittest
 
-from macos import unpack, check_macho
+from macos import unpack, check_macho, check_identity, accepted
 
 
 def archive(extra=None):
@@ -23,6 +23,23 @@ def archive(extra=None):
 
 
 class MacTests(unittest.TestCase):
+    def test_production_identity(self):
+        team = "AB12345678"
+        details = ("Authority=Developer ID Application: ITERHOM LTD (AB12345678)\n"
+                   "TeamIdentifier=AB12345678\nTimestamp=20 Dec 2026\n"
+                   "CodeDirectory v=20500 size=512 flags=0x10000(runtime) hashes=1")
+        check_identity(details, team)
+        for marker in ["Developer ID Application", "TeamIdentifier", "Timestamp=", "(runtime)", "ITERHOM LTD"]:
+            with self.assertRaises(ValueError):
+                check_identity(details.replace(marker, ""), team)
+
+    def test_notarization_required(self):
+        self.assertEqual(accepted({"status": "Accepted", "id": "submission"}), "submission")
+        for result in [{}, {"status": "Accepted"}, {"status": "In Progress", "id": "123"},
+                       {"status": "Invalid", "id": "123"}]:
+            with self.assertRaises(ValueError):
+                accepted(result)
+
     @unittest.skipUnless(sys.platform == "darwin", "requires the macOS SDK and codesign")
     def test_native_signing_rehearsal(self):
         with tempfile.TemporaryDirectory() as temp:

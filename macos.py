@@ -7,6 +7,22 @@ import tarfile
 from candidate import LIMIT, PROJECT
 
 
+def check_identity(details, team):
+    lines = details.splitlines()
+    if not (re.fullmatch("[A-Z0-9]{10}", team)
+            and f"Authority=Developer ID Application: ITERHOM LTD ({team})" in lines
+            and f"TeamIdentifier={team}" in lines
+            and any(re.match(r"Timestamp=.+", line) for line in lines)
+            and any(line.startswith("CodeDirectory ") and "(runtime)" in line for line in lines)):
+        raise ValueError("Developer ID, team, secure timestamp or hardened runtime missing")
+
+
+def accepted(result):
+    if result.get("status") != "Accepted" or not result.get("id"):
+        raise ValueError("Apple has not accepted this submission")
+    return result["id"]
+
+
 def check_macho(data, arch):
     cpu = {"amd64": 0x01000007, "arm64": 0x0100000C}[arch]
     if len(data) < 32 or struct.unpack_from("<II4xI", data) != (0xFEEDFACF, cpu, 2):
