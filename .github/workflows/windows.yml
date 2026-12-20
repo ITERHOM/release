@@ -5,6 +5,15 @@ on:
       preflight:
         type: boolean
         default: false
+      apple-client:
+        type: string
+        required: true
+      apple-vault:
+        type: string
+        required: true
+      check-apple:
+        type: boolean
+        default: false
       tag:
         required: true
         type: string
@@ -64,7 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
           path: policy
           persist-credentials: false
       - run: python policy/release.py gate
@@ -123,7 +132,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
           path: policy
           persist-credentials: false
       - id: prepare
@@ -166,13 +175,67 @@ jobs:
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
+          name: windows-${{ github.run_id }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  apple:
+    needs: [preflight, sign]
+    if: >-
+      !cancelled() && github.run_attempt == 1 &&
+      ((inputs.preflight && needs.preflight.result == 'success') ||
+       (!inputs.preflight && needs.sign.result == 'success'))
+    runs-on: macos-15
+    timeout-minutes: 80
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    outputs:
+      archive: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ITERHOM/release
+          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
+          path: policy
+          persist-credentials: false
+      - name: Verify Windows stage before Apple login
+        if: ${{ !inputs.preflight }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.sign.outputs.archive }}
+          ARTIFACT_DIGEST: ${{ needs.sign.outputs.digest }}
+        run: |
+          cd policy
+          python3 -c 'from release import artifact, Path; Path("../windows.zip").write_bytes(artifact())'
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ inputs.apple-client }}
+          tenant-id: ${{ inputs.tenant }}
+          subscription-id: ${{ inputs.subscription }}
+      - name: Check the Apple identity
+        run: az account show --output none
+      - name: Verify credentials or sign the approved release
+        if: ${{ !inputs.preflight || inputs.check-apple }}
+        env:
+          APPLE_VAULT: ${{ inputs.apple-vault }}
+          MODE: ${{ inputs.preflight && 'preflight' || 'sign' }}
+        run: bash policy/apple.sh "$MODE"
+      - id: upload
+        if: ${{ !inputs.preflight }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
           name: verified-${{ github.run_id }}
           path: out/
           if-no-files-found: error
           retention-days: 14
 
   publish:
-    needs: sign
+    needs: apple
+    if: ${{ !inputs.preflight && needs.apple.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -184,11 +247,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: 2e39ff56edb52a5b3a31f3faed060e355477ec16
+          ref: d8cc216141b3e481d0370cbf34ffdac161f2bbe7
           path: policy
           persist-credentials: false
       - run: python policy/release.py publish
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ needs.sign.outputs.archive }}
-          ARTIFACT_DIGEST: ${{ needs.sign.outputs.digest }}
+          ARTIFACT_ID: ${{ needs.apple.outputs.archive }}
+          ARTIFACT_DIGEST: ${{ needs.apple.outputs.digest }}
