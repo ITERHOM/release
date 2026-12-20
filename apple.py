@@ -59,10 +59,16 @@ def main(chain, key):
         archive = name.removesuffix(".pkg") + ".tar.gz"
         files[archive] = build_pkg(name, files[archive], chain, os.environ["APPLE_TEAM"], tag[1:])
     for name in packages(tag):
-        result = subprocess.check_output([
-            "xcrun", "notarytool", "submit", name, "--key", key, "--key-id", os.environ["KEY_ID"],
-            "--issuer", os.environ["ISSUER"], "--wait", "--timeout", "30m", "--output-format", "json"])
-        print(name, accepted(json.loads(result)), flush=True)
+        auth = ["--key", key, "--key-id", os.environ["KEY_ID"], "--issuer",
+                os.environ["ISSUER"], "--output-format", "json"]
+        response = subprocess.check_output(["xcrun", "notarytool", "submit", name, *auth])
+        submission = json.loads(response)["id"]
+        print(name, "submitted", submission, flush=True)
+        result = subprocess.check_output(["xcrun", "notarytool", "wait", submission,
+                                          "--timeout", "30m", *auth])
+        if accepted(json.loads(result)) != submission:
+            raise ValueError("Mismatched Apple submission")
+        print(name, "accepted", submission, flush=True)
         run("xcrun", "stapler", "staple", name)
         run("xcrun", "stapler", "validate", name)
         run("pkgutil", "--check-signature", name)
