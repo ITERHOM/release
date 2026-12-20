@@ -8,6 +8,15 @@ import unittest
 
 
 class VaultTests(unittest.TestCase):
+    def test_pinned_scripts(self):
+        import re
+        workflow = Path(".github/workflows/windows.yml").read_text()
+        apple = workflow.split("\n  apple:\n")[1].split("\n  publish:\n")[0]
+        pin = re.search(r"ref: ([0-9a-f]{40})\n", apple)[1]
+        for name in ["apple.sh", "keychain.sh", "apple.py", "candidate.py", "macos.py", "release.py"]:
+            pinned = subprocess.check_output(["git", "show", f"{pin}:{name}"])
+            self.assertEqual(pinned, Path(name).read_bytes().replace(b"\r\n", b"\n"), name)
+
     def test_sources(self):
         script = Path("apple.sh").read_text()
         self.assertIn("developer-id-$role", script)
@@ -27,6 +36,12 @@ class VaultTests(unittest.TestCase):
 printf 'ZHVtbXk='""")
             stub("base64", "cat")
             stub("security", """case "$1" in
+  list-keychains)
+    if [[ $# == 3 ]]; then
+      echo '    "/tmp/Login Keychain"'
+    else
+      printf '%s\\n' "$5" >> "$RUNNER_TEMP/search"
+    fi ;;
   import) [[ "$*" == *"-P  -T"* ]] ;;
   find-identity) printf 'Developer ID Application: ITERHOM LTD (AB12345678)\\nDeveloper ID Installer: ITERHOM LTD (AB12345678)\\n' ;;
 esac""")
@@ -40,6 +55,14 @@ esac""")
                              ["apple-developer-id-application", "apple-developer-id-installer",
                               "apple-notary-p8"])
             self.assertFalse(list(Path(tmp).glob("apple.*")))
+            active, restored = (Path(tmp) / "search").read_text().splitlines()
+            self.assertTrue(active.endswith("/signing.keychain-db"))
+            self.assertEqual(restored, "/tmp/Login Keychain")
+            stub("xcrun", "exit 8")
+            self.assertEqual(subprocess.run(["bash", "apple.sh", "preflight"], env=env).returncode, 8)
+            self.assertEqual((Path(tmp) / "search").read_text().splitlines()[-1], restored)
+            self.assertFalse(list(Path(tmp).glob("apple.*")))
+            calls = (Path(tmp) / "lookups").read_text().splitlines()
             env["KEY_ID"] = ""
             result = subprocess.run(["bash", "apple.sh", "preflight"], env=env)
             self.assertNotEqual(result.returncode, 0)
