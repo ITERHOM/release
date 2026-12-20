@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
+          ref: a4665bef0aa95a224cbd957633a8b080acaa32ab
           path: policy
           persist-credentials: false
       - run: python policy/release.py gate
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
+          ref: a4665bef0aa95a224cbd957633a8b080acaa32ab
           path: policy
           persist-credentials: false
       - id: prepare
@@ -208,7 +208,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
+          ref: a4665bef0aa95a224cbd957633a8b080acaa32ab
           path: policy
           persist-credentials: false
       - name: Verify Windows stage before Apple login
@@ -259,7 +259,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: bb094d13571ba1b7c098a2470bdb1b36cf14944c
+          ref: a4665bef0aa95a224cbd957633a8b080acaa32ab
           path: policy
           persist-credentials: false
       - run: python policy/release.py publish
