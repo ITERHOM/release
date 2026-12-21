@@ -26,6 +26,10 @@ class NativeTests(unittest.TestCase):
         data = header + segment + section + raw
         self.assertEqual(read_plist(data), mac)
         verify_apple(data, *args[:3])
+        duplicate = raw.replace(b"<dict>", b"<dict><key>CFBundleIdentifier</key><string>wrong</string>")
+        bad_section = struct.pack("<16s16s8xQI28x", b"__info_plist", b"__TEXT", len(duplicate), 184)
+        with self.assertRaises(ValueError):
+            verify_apple(header + segment + bad_section + duplicate, *args[:3])
         for bad in (data[:-20], data.replace(b"1.2.3", b"1.2.4"), data.replace(b"__TEXT", b"__DATA")):
             with self.assertRaises(ValueError):
                 verify_apple(bad, *args[:3])

@@ -66,7 +66,10 @@ def read_plist(data):
                     if (segment.rstrip(b"\0") != b"__TEXT" or result is not None
                             or start < end or n > 16384 or start+n > len(data)):
                         raise ValueError("Unexpected plist section")
-                    result = plistlib.loads(data[start:start+n].rstrip(b"\0"))
+                    raw = data[start:start+n].rstrip(b"\0")
+                    result = plistlib.loads(raw)
+                    if plistlib.dumps(result) != raw:
+                        raise ValueError("Duplicate or noncanonical plist fields")
         offset += length
     if offset != end or not isinstance(result, dict):
         raise ValueError("Missing native plist")

@@ -28,7 +28,7 @@ function Assert-NativeResource([string] $Path, [string] $Project, [string] $Vers
     return $date
 }
 
-function Assert-SignedDescription([string] $Path, [string] $Title, [string] $Url) {
+function Assert-SignedDescription([string] $Path, [string] $Title, [string] $Url, [string] $Thumbprint) {
     $stream = [IO.File]::OpenRead($Path)
     try {
         $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -37,7 +37,7 @@ function Assert-SignedDescription([string] $Path, [string] $Title, [string] $Url
         $stream.Position = $dir.RelativeVirtualAddress
         $reader = [IO.BinaryReader]::new($stream)
         $length = $reader.ReadUInt32()
-        if ($length -lt 9 -or $length -gt $dir.Size -or $reader.ReadUInt32() -ne 0x00020200) { throw 'Invalid WIN_CERTIFICATE' }
+        if ($length -lt 9 -or $length -gt $dir.Size -or $dir.Size - $length -ge 8 -or $reader.ReadUInt32() -ne 0x00020200) { throw 'Invalid WIN_CERTIFICATE' }
         $cms = [Security.Cryptography.Pkcs.SignedCms]::new()
         $cms.Decode($reader.ReadBytes($length - 8))
     } finally {
@@ -46,37 +46,39 @@ function Assert-SignedDescription([string] $Path, [string] $Title, [string] $Url
     }
     if ($cms.SignerInfos.Count -ne 1) { throw 'Unexpected signer count' }
     $cms.CheckSignature($true)
+    if (!$Thumbprint -or $cms.SignerInfos[0].Certificate.Thumbprint -ne $Thumbprint) { throw 'Unexpected CMS signer' }
     $attr = @($cms.SignerInfos[0].SignedAttributes | Where-Object { $_.Oid.Value -eq '1.3.6.1.4.1.311.2.1.12' })
     if ($attr.Count -ne 1 -or $attr[0].Values.Count -ne 1) { throw 'Missing signed description' }
     # SignTool encodes the program name as Unicode and the link as an IA5 URL.
-    $der = [System.Formats.Asn1.AsnWriter]::new('DER')
-    $outer = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 0, $true)
-    $link = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 1, $true)
-    $inner = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 0)
-    $null = $der.PushSequence()
-    $null = $der.PushSequence($outer)
-    $der.WriteCharacterString('BMPString', $Title, $inner)
-    $der.PopSequence($outer)
-    $null = $der.PushSequence($link)
-    $der.WriteCharacterString('IA5String', $Url, $inner)
-    $der.PopSequence($link)
-    $der.PopSequence()
-    if ([Convert]::ToHexString($der.Encode()) -cne [Convert]::ToHexString($attr[0].Values[0].RawData)) {
-        if ($env:DISPOSABLE_SIGNATURE_TEST -eq 'true') {
-            Write-Host ([Convert]::ToHexString($attr[0].Values[0].RawData))
-            Write-Host ([Convert]::ToHexString($der.Encode()))
-        }
-        throw 'Signed description or URL mismatch'
+    # SignTool can pad an odd-length IA5 URL with one ASCII space (hosted Windows fixture).
+    $urls = @($Url)
+    if ($Url.Length % 2) { $urls += "$Url " }
+    foreach ($candidate in $urls) {
+        $der = [System.Formats.Asn1.AsnWriter]::new('DER')
+        $outer = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 0, $true)
+        $link = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 1, $true)
+        $inner = [System.Formats.Asn1.Asn1Tag]::new('ContextSpecific', 0)
+        $null = $der.PushSequence()
+        $null = $der.PushSequence($outer)
+        $der.WriteCharacterString('BMPString', $Title, $inner)
+        $der.PopSequence($outer)
+        $null = $der.PushSequence($link)
+        $der.WriteCharacterString('IA5String', $candidate, $inner)
+        $der.PopSequence($link)
+        $der.PopSequence()
+        if ([Convert]::ToHexString($der.Encode()) -ceq [Convert]::ToHexString($attr[0].Values[0].RawData)) { return }
     }
+    throw 'Signed description or URL mismatch'
 }
 
 function Confirm-NativeIdentity([string] $Path, [switch] $Signed) {
     $project = $env:RELEASE_PROJECT
     $source = if ($env:DISCLOSE_REPOSITORY -eq 'true') { "https://github.com/ITERHOM/$project" } else { 'https://iterhom.com' }
     $date = Assert-NativeResource $Path $project $env:TAG.Substring(1) $env:GITHUB_SHA $source
+    if ($date -cne $env:NATIVE_DATE) { throw 'Resource timestamp differs from CLI build' }
     if ($Signed) {
-        Assert-SignedDescription $Path "ITERHOM $project" 'https://iterhom.com'
-        if ($date -cne $env:NATIVE_DATE) { throw 'Build date changed after signing' }
+        $signer = (Get-AuthenticodeSignature -LiteralPath $Path).SignerCertificate
+        Assert-SignedDescription $Path "ITERHOM $project" 'https://iterhom.com' $signer.Thumbprint
     }
     return $date
 }

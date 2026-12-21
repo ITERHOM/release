@@ -28,7 +28,8 @@ def build_pkg(name, raw, chain, team, version):
     arch = name.removesuffix(".pkg").rsplit("_", 1)[1]
     files = unpack(raw)
     check_macho(files[PROJECT], arch)
-    args = (PROJECT, version, os.environ["GITHUB_SHA"], os.environ["DISCLOSE_REPOSITORY"] == "true")
+    args = (PROJECT, version, os.environ["GITHUB_SHA"], os.environ["DISCLOSE_REPOSITORY"] == "true",
+            os.environ["NATIVE_DATE"])
     original = verify_apple(files[PROJECT], *args)
     root = Path(arch)
     root.mkdir(mode=0o755)
