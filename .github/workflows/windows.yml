@@ -127,6 +127,8 @@ jobs:
 
   verify:
     needs: build
+    outputs:
+      built: ${{ steps.verify.outputs.built }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -141,7 +143,8 @@ jobs:
           artifact-ids: ${{ needs.build.outputs.archive }}
           merge-multiple: true
           path: dist
-      - uses: ./.github/actions/verify-release
+      - id: verify
+        uses: ./.github/actions/verify-release
 
   sign:
     needs: [build, verify]
@@ -152,6 +155,7 @@ jobs:
       actions: read
       id-token: write
     env:
+      NATIVE_DATE: ${{ needs.verify.outputs.built }}
       ARTIFACT_ID: ${{ needs.build.outputs.archive }}
       ARTIFACT_DIGEST: ${{ needs.build.outputs.digest }}
     outputs:
@@ -163,7 +167,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: fc543d03f1afe6e54a722f9f9476ee4921f082b2
+          ref: 1b8e275a6e3cda0bc99dede14cfd1e259ae8e303
           path: policy
           persist-credentials: false
       - id: prepare
@@ -181,7 +185,6 @@ jobs:
           Assert-InputFile "$PWD/payload/arm64.exe" arm64 $env:ARM_HASH
           $date = Confirm-NativeIdentity "$PWD/payload/amd64.exe"
           if ((Confirm-NativeIdentity "$PWD/payload/arm64.exe") -cne $date) { throw 'Build dates differ' }
-          "NATIVE_DATE=$date" >> $env:GITHUB_ENV
           foreach ($file in Get-ChildItem payload) {
             if ((Get-AuthenticodeSignature $file.FullName).Status -ne 'NotSigned') { throw 'Expected unsigned file' }
           }
@@ -221,7 +224,7 @@ jobs:
           retention-days: 14
 
   apple:
-    needs: [preflight, sign]
+    needs: [preflight, sign, verify]
     if: >-
       !cancelled() && github.run_attempt == 1 &&
       ((inputs.preflight && needs.preflight.result == 'success') ||
@@ -239,7 +242,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: fc543d03f1afe6e54a722f9f9476ee4921f082b2
+          ref: 1b8e275a6e3cda0bc99dede14cfd1e259ae8e303
           path: policy
           persist-credentials: false
       - name: Verify Windows stage before Apple login
@@ -261,6 +264,7 @@ jobs:
       - name: Verify credentials or sign the approved release
         if: ${{ !inputs.preflight || inputs.check-apple }}
         env:
+          NATIVE_DATE: ${{ needs.verify.outputs.built }}
           APPLE_TEAM: ${{ inputs.apple-team-id }}
           KEY_ID: ${{ inputs.apple-key-id }}
           ISSUER: ${{ inputs.apple-issuer-id }}
