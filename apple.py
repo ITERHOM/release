@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from native import verify_apple
 from candidate import PROJECT, archives, contents, manifest
 from macos import accepted, check_identity, check_macho, packages, repack, unpack
 
@@ -27,6 +28,9 @@ def build_pkg(name, raw, chain, team, version):
     arch = name.removesuffix(".pkg").rsplit("_", 1)[1]
     files = unpack(raw)
     check_macho(files[PROJECT], arch)
+    args = (PROJECT, version, os.environ["GITHUB_SHA"], os.environ["DISCLOSE_REPOSITORY"] == "true",
+            os.environ["NATIVE_DATE"])
+    original = verify_apple(files[PROJECT], *args)
     root = Path(arch)
     root.mkdir(mode=0o755)
     root.chmod(0o755)
@@ -37,9 +41,14 @@ def build_pkg(name, raw, chain, team, version):
     run("codesign", "--force", "--options", "runtime", "--timestamp", "--keychain", chain,
         "--identifier", f"com.iterhom.{PROJECT}", "--sign", "Developer ID Application: " + identity, exe)
     run("codesign", "--verify", "--strict", exe)
-    check_identity(run("codesign", "-dv", "--verbose=4", exe), team)
+    details = run("codesign", "-dv", "--verbose=4", exe)
+    check_identity(details, team)
+    if f"Identifier=com.iterhom.{PROJECT}" not in details.splitlines():
+        raise ValueError("Unexpected code identifier")
     signed = exe.read_bytes()
     check_macho(signed, arch)
+    if verify_apple(signed, *args) != original:
+        raise ValueError("Signing changed application metadata")
     installer = "Developer ID Installer: " + identity
     run("pkgbuild", "--root", root, "--install-location", "/usr/local/bin", "--ownership", "recommended",
         "--identifier", f"com.iterhom.{PROJECT}", "--version", version, "--keychain", chain,

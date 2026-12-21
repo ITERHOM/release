@@ -13,7 +13,9 @@ class VaultTests(unittest.TestCase):
         workflow = Path(".github/workflows/windows.yml").read_text()
         apple = workflow.split("\n  apple:\n")[1].split("\n  publish:\n")[0]
         pin = re.search(r"ref: ([0-9a-f]{40})\n", apple)[1]
-        for name in ["apple.sh", "keychain.sh", "apple.py", "candidate.py", "macos.py", "release.py"]:
+        windows = workflow.split("\n  sign:\n")[1].split("\n  apple:\n")[0]
+        self.assertIn("ref: " + pin, windows)
+        for name in ["native.ps1", "policy.ps1", "apple.sh", "keychain.sh", "apple.py", "native.py", "candidate.py", "macos.py", "release.py"]:
             pinned = subprocess.check_output(["git", "show", f"{pin}:{name}"])
             self.assertEqual(pinned, Path(name).read_bytes().replace(b"\r\n", b"\n"), name)
 
