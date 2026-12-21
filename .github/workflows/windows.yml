@@ -2,6 +2,10 @@ name: Stable CLI release
 on:
   workflow_call:
     inputs:
+      application-url:
+        description: Optional reviewed public HTTPS product page for the Windows signature
+        type: string
+        default: ''
       disclose-repository:
         type: boolean
         default: false
@@ -167,9 +171,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: 1b8e275a6e3cda0bc99dede14cfd1e259ae8e303
+          ref: 1e32145200317a003cac6f7beb4868dc8e713d7f
           path: policy
           persist-credentials: false
+      - id: link
+        uses: ./policy/signing-url
+        with:
+          application-url: ${{ inputs.application-url }}
       - id: prepare
         run: python policy/release.py prepare
         env:
@@ -201,12 +209,14 @@ jobs:
           files-folder: ${{ github.workspace }}\payload
           files-folder-filter: exe
           description: ITERHOM ${{ github.event.repository.name }}
-          description-url: https://iterhom.com
+          description-url: ${{ steps.link.outputs.url }}
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
           exclude-azure-cli-credential: false
       - name: Check signatures and timestamps before packaging
+        env:
+          SIGNING_URL: ${{ steps.link.outputs.url }}
         run: |
           . ./policy/policy.ps1
           Assert-SignedFile "$PWD/payload/amd64.exe"
@@ -242,7 +252,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ITERHOM/release
-          ref: 1b8e275a6e3cda0bc99dede14cfd1e259ae8e303
+          ref: 1e32145200317a003cac6f7beb4868dc8e713d7f
           path: policy
           persist-credentials: false
       - name: Verify Windows stage before Apple login
