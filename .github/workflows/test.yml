@@ -40,6 +40,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - id: link
+        uses: ./signing-url
+      - name: Verify public repository fallback
+        env:
+          URL: ${{ steps.link.outputs.url }}
+        run: if ($env:URL -cne "https://github.com/$env:GITHUB_REPOSITORY") { throw 'Wrong public URL' }
       - run: ./tests/native.ps1
   engineering:
     name: Engineering

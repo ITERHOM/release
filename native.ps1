@@ -78,7 +78,8 @@ function Confirm-NativeIdentity([string] $Path, [switch] $Signed) {
     if ($date -cne $env:NATIVE_DATE) { throw 'Resource timestamp differs from CLI build' }
     if ($Signed) {
         $signer = (Get-AuthenticodeSignature -LiteralPath $Path).SignerCertificate
-        Assert-SignedDescription $Path "ITERHOM $project" 'https://iterhom.com' $signer.Thumbprint
+        if (!$env:SIGNING_URL) { throw 'Missing expected signing URL' }
+        Assert-SignedDescription $Path "ITERHOM $project" $env:SIGNING_URL $signer.Thumbprint
     }
     return $date
 }

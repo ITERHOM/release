@@ -1,0 +1,19 @@
+name: Select Windows signing URL
+description: Resolve a reviewed application page or a visibility-safe default
+inputs:
+  application-url:
+    description: Optional public HTTPS product homepage
+    default: ''
+outputs:
+  url:
+    description: Validated Authenticode description URL
+    value: ${{ steps.select.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: select
+      shell: pwsh
+      env:
+        APPLICATION_URL: ${{ inputs.application-url }}
+        REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+      run: python -I "$env:GITHUB_ACTION_PATH/../signing_url.py"
