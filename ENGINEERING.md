@@ -30,6 +30,8 @@ Review [default branch](rules/branch.json) and [release tags](rules/tag.json) be
 
 ## Operations
 
+Follow the [signing and notarization runbook](SIGNING.md) before changing a signing identity, workflow pin or vault version.
+
 Maintain the shared actions through PRs. Test pinned consumers before promotion. Roll back by reverting the consumer pin to the last approved SHA. Review OIDC trust separately for signing workflow revisions. For a failed signing run, stop publication, record the stage, source SHA, artifact ID, digest and expiry, then obtain separate approval for any recovery. Do not move tags or reuse a version for different bytes.
 
 ENG-01 through ENG-08 were requested by the maintainer on 2026-12-20. Tests in test_engineering.py and test_packages.py exercise the repository and package checks. These checks cannot certify a product or activate repository settings.
