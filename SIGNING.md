@@ -1,6 +1,6 @@
 # Code signing, notarization and key rotation
 
-ENG-07 and ENG-08 cover direct distribution of stable CLI releases. This procedure targets the [reviewed workflow](https://github.com/ITERHOM/release/blob/2637973b3aa4a1d0ba1460aaf8d8b10d10182919/.github/workflows/windows.yml) checked on 2026-12-21. Compare the caller's full pin and its internal script pins before use. Store distribution needs separate credentials and review.
+ENG-07 and ENG-08 cover direct distribution of stable CLI releases. This procedure targets the [reviewed workflow](https://github.com/ITERHOM/release/blob/2637973b3aa4a1d0ba1460aaf8d8b10d10182919/.github/workflows/windows.yml) reviewed on 2026-12-28. Compare the caller's full pin and its internal script pins before use. Store distribution needs separate credentials and review.
 
 ## Before a change
 
